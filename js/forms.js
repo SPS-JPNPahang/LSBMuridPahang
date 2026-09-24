@@ -3,6 +3,11 @@
  * JPN Pahang
  */
 
+
+// Bulan yang DITUTUP (0=Jan ... 10=Nov, 11=Dis). Kosong = semua bulan dibuka.
+// Contoh tutup Nov & Dis: [10, 11]
+const BLOCKED_MONTHS = [];
+
 // ===== DATE FIELD VALIDATION SETUP =====
 (function setupDateValidation(){
   const start = $('travelStart'), end = $('travelEnd');
@@ -17,7 +22,7 @@
     const s = new Date(start.value);
     // Sekatan bulan November (10) & Disember (11)
     const m = s.getMonth(); // 0=Jan, 10=Nov, 11=Dis
-    if (m === 10 || m === 11) {
+    if (BLOCKED_MONTHS.includes(m)) {
       Swal.fire({
         icon: 'warning',
         title: 'Tarikh tidak dibenarkan',
@@ -156,7 +161,7 @@ function setupFormSubmission() {
     const start=new Date(payload.travelStartDate), end=new Date(payload.travelEndDate);
     // Sekatan bulan November & Disember (defensive)
     const startMonth = start.getMonth(); // 0=Jan
-    if (startMonth === 10 || startMonth === 11) {
+    if (BLOCKED_MONTHS.includes(startMonth)) {
       hideLoading();
       await Swal.fire({
         icon:'error',
