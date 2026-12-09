@@ -56,10 +56,11 @@ async function loadDpList(){
 
       const travelStart = req['Travel Start'] || req['TravelStart'] || req['travelStart'] || '';
       const status = req['Status'] || '';
+      const keputusan = String(req['Keputusan'] || 'LULUS').toUpperCase() === 'GAGAL' ? 'GAGAL' : 'LULUS';
 
       const actions = `<div class="flex gap-2">
         <button data-id="${id}" class="dp-view-files px-2 py-1 border rounded text-xs hover:bg-gray-100">INFO</button>
-        <button data-id="${id}" class="dp-approve px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700">Lulus & Hantar Surat</button>
+        <button data-id="${id}" class="dp-approve px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700">Sahkan & Hantar Surat</button>
       </div>`;
 
       rows.push({
@@ -70,12 +71,15 @@ async function loadDpList(){
         'Kategori': category,
         'Tarikh': fmtDateToDisplay(travelStart),
         'Status': status,
+        'Keputusan Pegawai': keputusan === 'GAGAL'
+          ? '<span style="color:#dc2626;font-weight:700">GAGAL</span>'
+          : '<span style="color:#16a34a;font-weight:700">LULUS</span>',
         'Tindakan': actions
       });
     });
 
     $('dpRequestsTable').innerHTML = '';
-    const cols = ['Kod Sekolah','Nama Sekolah','Nama Ketua','No Tel Ketua','Kategori','Tarikh','Status','Tindakan'];
+    const cols = ['Kod Sekolah','Nama Sekolah','Nama Ketua','No Tel Ketua','Kategori','Tarikh','Status','Keputusan Pegawai','Tindakan'];
     $('dpRequestsTable').appendChild(makeTable(rows, cols));
 
     // Attach handlers
@@ -102,11 +106,14 @@ document.querySelectorAll('.dp-view-files').forEach(btn => {
           ${fmtDateToDisplay(req['Travel Start'])} – ${fmtDateToDisplay(req['Travel End'])}
         </p>
         <p><b>Status:</b> <strong>${req['Status'] || '-'}</strong></p>
+        <p><b>Keputusan Pegawai:</b> <strong>${req['Keputusan'] || 'LULUS'}</strong></p>
+        ${req['Justifikasi'] ? `<p><b>Justifikasi:</b> ${req['Justifikasi']}</p>` : ''}
       </div>
     `;
 
     const filePairs = [
       { label:'Kertas Kerja / Cadangan', raw:req['File_KERTAS_KERJA'] },
+      { label:'Surat Litup', raw:req['File_SURAT_LITUP'] },
       { label:'Lampiran A', raw:req['File_MAKLUMAT_ANGGOTA'] },
       { label:'Permit / Lesen Kenderaan', raw:req['File_PERMIT_BAS'] },
       { label:'Lesen Memandu & Vokasional', raw:req['File_LESEN_PEMANDU'] },
@@ -160,13 +167,16 @@ document.querySelectorAll('.dp-view-files').forEach(btn => {
         targetBtn.textContent = 'Processing...';
 
         try {
+                    const isGagal = String(req['Keputusan'] || '').toUpperCase() === 'GAGAL';
           const ok = await Swal.fire({
-            title: 'Lulus Permohonan?',
-            html: `<p>Adakah anda pasti untuk meluluskan permohonan <strong>${req['School Name']||''}</strong>?</p>
-                   <p class="text-sm text-gray-600 mt-2">Sistem akan menjana surat kelulusan dan menghantar kepada sekolah.</p>`,
+            title: 'Sahkan Keputusan?',
+            html: `<p>Keputusan Pegawai: <strong style="color:${isGagal ? '#dc2626' : '#16a34a'}">${isGagal ? 'GAGAL' : 'LULUS'}</strong></p>
+                   <p>Adakah anda pasti untuk mengesahkan keputusan bagi permohonan <strong>${req['School Name']||''}</strong>?</p>
+                   ${isGagal && req['Justifikasi'] ? `<p class="text-sm mt-2"><b>Justifikasi:</b> ${req['Justifikasi']}</p>` : ''}
+                   <p class="text-sm text-gray-600 mt-2">Sistem akan menjana ${isGagal ? 'surat gagal' : 'surat kelulusan'} dan menghantar kepada sekolah.</p>`,
             icon: 'question',
             showCancelButton: true,
-            confirmButtonText: 'Ya, Lulus',
+            confirmButtonText: 'Ya, Sahkan',
             cancelButtonText: 'Batal'
           });
 
@@ -191,8 +201,8 @@ document.querySelectorAll('.dp-view-files').forEach(btn => {
 
           await Swal.fire({
             icon:'success',
-            title:'Permohonan Diluluskan',
-            html: j.letterUrl ? `<p>Surat kelulusan telah dijana.</p><a href="${j.letterUrl}" target="_blank" class="text-blue-600 underline">Buka Surat</a>` : 'Surat kelulusan telah dijana.',
+            title: isGagal ? 'Keputusan Gagal Disahkan' : 'Permohonan Diluluskan',
+            html: isGagal ? 'Surat gagal telah dijana dan dihantar.' : 'Surat kelulusan telah dijana.',
             timer: 2000,
             showConfirmButton: false
           });
