@@ -219,7 +219,7 @@
     }
     
     td .view-files,
-    td .btn-query,
+    td .btn-gagal,
     td .btn-preapprove {
       display: block;          /* satu baris satu butang */
       width: 90px;             /* SEMUA sama lebar */
@@ -294,7 +294,6 @@
         <a href="#" id="tabPermohonan" class="nav-tab">📝 Permohonan</a>
         <a href="#" id="tabStatus" class="nav-tab">🔍 Semak Status</a>
         <a href="#" id="tabDownloads" class="nav-tab">📥 Muat Turun</a>
-        <a href="#" id="tabQueryRespond" class="nav-tab">💬 Query</a>
         <a href="#" id="tabLogin" class="nav-tab">🔐 Login</a>
       </nav>
 
@@ -306,7 +305,6 @@
         <a href="#" id="tabPermohonan" class="nav-tab">📝 Permohonan</a>
         <a href="#" id="tabStatus" class="nav-tab">🔍 Semak Status</a>
         <a href="#" id="tabDownloads" class="nav-tab">📥 Muat Turun</a>
-        <a href="#" id="tabQueryRespond" class="nav-tab">💬 Query</a>
         <a href="#" id="tabLogin" class="nav-tab">🔐 Login</a>
       </div>
 
@@ -349,7 +347,6 @@
             <li>Semua fail mesti dalam format PDF (maksimum 10MB)</li>
             <li>Pastikan maklumat yang diisi adalah tepat dan lengkap</li>
             <li>Pastikan dokumen yang dimuat naik <b>mengikut bahagian yang betul</b></li>
-            <li>Pastikan dokumen yang dipinda <b>selepas kuiri</b> dimuat naik <b>lengkap satu set</b>.</li>
           </ul>
         </div>
       </section>
@@ -452,9 +449,16 @@
                 <input id="file_kertasKerja" type="file" accept="application/pdf" required class="w-full border p-2 rounded">
               </div>
               
+                            <div>
+                <label class="block font-semibold mb-1">
+                  Surat Litup <span class="text-red-500">*</span>
+                </label>
+                <input id="file_suratLitup" type="file" accept="application/pdf" required class="w-full border p-2 rounded">
+              </div>
+              
               <div>
                 <label class="block font-semibold mb-1">
-                  Surat Litup & Lampiran A <span class="text-red-500">*</span>
+                  Lampiran A <span class="text-red-500">*</span>
                   <span class="tooltip-icon" onclick="showTooltip('Pastikan format asal tidak berubah, jika tidak berkenaan tidak perlu isi')">ℹ️</span>
                 </label>
                 <input id="file_maklumatAnggota" type="file" accept="application/pdf" required class="w-full border p-2 rounded">
@@ -602,7 +606,7 @@
         <select id="filterStatus" class="border p-2 rounded">
           <option value="">Semua Status</option>
           <option value="NEW">Baru</option>
-          <option value="QUERY">Query</option>
+          <option value="FINAL_REJECTED">Gagal</option>
           <option value="REVIEWED">Disemak</option>
           <option value="FINAL_APPROVED">Diluluskan</option>
         </select>
@@ -633,16 +637,16 @@
           <div id="tableNew" class="overflow-x-auto"></div>
         </div>
 
-        <!-- PERMOHONAN QUERY -->
+        <!-- PERMOHONAN GAGAL -->
         <div class="border rounded">
           <button
             type="button"
-            data-target="tableQuery"
-            class="collapse-header w-full flex justify-between items-center bg-yellow-50 px-4 py-3 font-semibold">
-            <span>💬 Permohonan Query (<span id="countQuery">0</span>)</span>
+            data-target="tableRejected"
+            class="collapse-header w-full flex justify-between items-center bg-red-50 px-4 py-3 font-semibold">
+            <span>❌ Permohonan Gagal (<span id="countRejected">0</span>)</span>
             <span class="arrow">▶</span>
           </button>
-          <div id="tableQuery" class="overflow-x-auto hidden"></div>
+          <div id="tableRejected" class="overflow-x-auto hidden"></div>
         </div>
 
         <!-- PERMOHONAN DILULUSKAN -->
