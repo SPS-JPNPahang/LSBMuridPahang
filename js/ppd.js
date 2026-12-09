@@ -29,7 +29,7 @@ async function loadPPDRequests(){
 
     allRequests.forEach(req => {
       const s = String(req['Status'] || '').toUpperCase();
-      if (s.indexOf('REVIEWED') > -1 || s.indexOf('PREAPPROVED') > -1 || s.indexOf('READY_FOR_DP') > -1 || s.indexOf('FINAL_APPROVED') > -1) {
+      if (s.indexOf('REVIEWED') > -1 || s.indexOf('PREAPPROVED') > -1 || s.indexOf('READY_FOR_DP') > -1 || s.indexOf('FINAL_APPROVED') > -1 || s.indexOf('FINAL_REJECTED') > -1) {
         reviewedReqs.push(req);
       } else {
         newReqs.push(req);
@@ -109,6 +109,7 @@ function showPPDRequestDetails(req) {
 
   const filePairs = [
     { label:'Kertas Kerja / Cadangan', raw:req['File_KERTAS_KERJA'] },
+    { label:'Surat Litup', raw:req['File_SURAT_LITUP'] },
     { label:'Lampiran A', raw:req['File_MAKLUMAT_ANGGOTA'] },
     { label:'Permit / Lesen Kenderaan', raw:req['File_PERMIT_BAS'] },
     { label:'Lesen Memandu', raw:req['File_LESEN_PEMANDU'] },
