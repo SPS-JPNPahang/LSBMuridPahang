@@ -191,6 +191,7 @@ function setupFormSubmission() {
     try {
       const fileMap = {
         kertasKerja:$('file_kertasKerja').files[0], 
+        suratLitup:$('file_suratLitup').files[0],
         maklumatAnggota:$('file_maklumatAnggota').files[0],
         permitBas:$('file_permitBas').files[0], 
         lesenPemandu:$('file_lesenPemandu').files[0], 
