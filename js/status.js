@@ -70,13 +70,15 @@ function setupStatusCheck() {
           ${list.map((req, i) => {
             const S = String(req.status || '').toUpperCase();
             const isQuery = (S === 'QUERY' || S === 'QUERY_SENT');
+            const isRejected = S.startsWith('FINAL_REJECTED');
             const suratKelulusan =
                 Array.isArray(req.letters) ? req.letters[0] : null;
 
-              const stampedPDFs = [
-                getLastUrl(req.fileKertasKerja),
-                getLastUrl(req.fileMaklumatAnggota)
-              ].filter(Boolean);
+                            const stampedPDFs = [
+                { label: 'Kertas Kerja / Cadangan (Disemak)', url: getLastUrl(req.fileKertasKerja) },
+                { label: 'Surat Litup (Disemak)', url: getLastUrl(req.fileSuratLitup) },
+                { label: 'Lampiran A (Disemak)', url: getLastUrl(req.fileMaklumatAnggota) }
+              ].filter(f => f.url);
 
             return `
               <div class="border-l-4 ${
@@ -102,37 +104,25 @@ function setupStatusCheck() {
                       }
                     ${suratKelulusan ? `
                         <div class="mt-2">
-                          <b>📄 Surat Kelulusan:</b><br>
+                          <b>📄 ${isRejected ? 'Surat Keputusan' : 'Surat Kelulusan'}:</b><br>
                           <a href="${suratKelulusan}" target="_blank"
                             class="inline-block mt-1 text-blue-600 underline">
-                            Muat Turun Surat Kelulusan
+                            Muat Turun ${isRejected ? 'Surat Keputusan' : 'Surat Kelulusan'}
                           </a>
                         </div>
                       ` : ''}
                       ${req.status.startsWith('FINAL_APPROVED') ? `
                         <div class="mt-3">
                           <b>📎 Dokumen Diluluskan (PDF):</b><br>
-                          ${stampedPDFs.map((u, i) => `
-                            <a href="${u}" target="_blank"
+                          ${stampedPDFs.map(f => `
+                            <a href="${f.url}" target="_blank"
                               class="block mt-1 text-green-700 underline">
-                              ${i === 0
-                                ? 'Kertas Kerja / Cadangan (Disemak)'
-                                : 'Lampiran A (Disemak)'}
+                              ${f.label}
                             </a>
                           `).join('')}
                         </div>
                       ` : ''}
                   </div>
-
-                ${
-                        isQuery
-                          ? `<button
-                              class="mt-3 px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
-                              onclick="goToQueryFromStatus('${req.requestId}', '${req.queryId || ''}')">
-                              💬 Respon Query
-                            </button>`
-                          : ''
-                      }
 
               </div>
             `;
