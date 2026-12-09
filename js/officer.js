@@ -57,7 +57,7 @@ function renderTablesFromCache(){
   const selYear = $('filterYear')?.value || '';
 
   const newRows = [];
-  const queryRows = [];
+  const rejectedRows = [];
   const approvedRows = [];
 
   requests
@@ -91,8 +91,9 @@ function renderTablesFromCache(){
       let tindakanButtons = '';
       let suratLink = '-';
       
-      if (status.includes('FINAL_APPROVED')) {
-        // FINAL_APPROVED: Show letter link + PDF only
+      if (status.includes('FINAL_APPROVED') || status.includes('FINAL_REJECTED')) {
+        // FINAL_APPROVED / FINAL_REJECTED: Show letter link + PDF only
+        const isRejected = status.includes('FINAL_REJECTED');
         const letters = req['Letters'] || req['letters'] || '';
         
         if (letters) {
@@ -100,7 +101,7 @@ function renderTablesFromCache(){
           
           if (letterUrls.length > 0) {
             const letterLinks = letterUrls.map((url, idx) => {
-              const label = letterUrls.length > 1 ? `📄 Surat ${idx + 1}` : '📄 Surat Kelulusan';
+            const label = letterUrls.length > 1 ? `📄 Surat ${idx + 1}` : (isRejected ? '📄 Surat Gagal' : '📄 Surat Kelulusan');
               return `<a href="${url}" target="_blank" class="text-blue-600 underline text-xs">${label}</a>`;
             }).join('<br>');
             
@@ -118,18 +119,12 @@ function renderTablesFromCache(){
           <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
         `;
         
-      } else if (status === 'QUERY') {
-        // QUERY: PDF only (waiting school response)
+            } else {
+        // NEW: Pegawai pilih LULUS atau GAGAL
         tindakanButtons = `
           <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
-        `;
-        
-      } else {
-        // NEW / QUERY_RESPONDED: Show all action buttons
-        tindakanButtons = `
-          <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
-          <button data-id="${req['Request ID']}" class="btn-query px-2 py-1 bg-yellow-400 rounded text-xs">Query</button>
-          <button data-id="${req['Request ID']}" class="btn-preapprove px-2 py-1 bg-green-600 text-white rounded text-xs">SAHKAN</button>
+          <button data-id="${req['Request ID']}" class="btn-preapprove px-2 py-1 bg-green-600 text-white rounded text-xs">LULUS</button>
+          <button data-id="${req['Request ID']}" class="btn-gagal px-2 py-1 bg-red-600 text-white rounded text-xs">GAGAL</button>
         `;
       }
 
@@ -147,8 +142,8 @@ function renderTablesFromCache(){
       };
 
       // ===== PUSH TO CORRECT TABLE =====
-      if (status === 'QUERY') {
-        queryRows.push(row);
+      if (status.includes('FINAL_REJECTED')) {
+        rejectedRows.push(row);
         
       } else if (
         status === 'QUERY_RESPONDED' ||
@@ -169,15 +164,18 @@ function renderTablesFromCache(){
     });
 
   $('tableNew').innerHTML = '';
-  $('tableQuery').innerHTML = '';
+  $('tableRejected').innerHTML = '';
   $('tableApproved').innerHTML = '';
   
   if (newRows.length) $('tableNew').appendChild(makeTable(newRows, Object.keys(newRows[0])));
-  if (queryRows.length) $('tableQuery').appendChild(makeTable(queryRows, Object.keys(queryRows[0])));
+  if (rejectedRows.length) $('tableRejected').appendChild(makeTable(rejectedRows, Object.keys(rejectedRows[0])));
   if (approvedRows.length) $('tableApproved').appendChild(makeTable(approvedRows, Object.keys(approvedRows[0])));
 
 // MAKLUMAN FOOTER
-  const latest = getLatestLetterInfo((requestsCache || []).filter(r => String(r['Status'] || '').includes('FINAL_APPROVED')));
+  const latest = getLatestLetterInfo((requestsCache || []).filter(r => {
+    const s = String(r['Status'] || '');
+    return s.includes('FINAL_APPROVED') || s.includes('FINAL_REJECTED');
+  }));
   const oldFooter = document.getElementById('maklumanFooter');
   if (oldFooter) oldFooter.remove();
   
@@ -193,7 +191,7 @@ function renderTablesFromCache(){
   
   // ===== UPDATE COUNTER =====
   $('countNew').textContent = newRows.length;
-  $('countQuery').textContent = queryRows.length;
+  $('countRejected').textContent = rejectedRows.length;
   $('countApproved').textContent = approvedRows.length;
 
   attachOfficerEventHandlers();
@@ -220,6 +218,8 @@ function attachOfficerEventHandlers() {
               <p><b>Bil Murid:</b> ${req['BM'] || '-'}</p>
               <p><b>Bil Pengiring:</b> ${req['BP'] || '-'}</p>
               <p><b>Status:</b> <strong>${req['Status'] || '-'}</strong></p>
+              ${req['Keputusan'] ? `<p><b>Keputusan Pegawai:</b> <strong>${req['Keputusan']}</strong></p>` : ''}
+              ${req['Justifikasi'] ? `<p><b>Justifikasi:</b> ${req['Justifikasi']}</p>` : ''}
             </div>
           `;
 
@@ -240,6 +240,7 @@ function attachOfficerEventHandlers() {
           // ===== FAIL PDF =====
           const filePairs = [
               { label:'Kertas Kerja / Cadangan', raw:req['File_KERTAS_KERJA'] },
+              { label:'Surat Litup', raw:req['File_SURAT_LITUP'] },
               { label:'Lampiran A', raw:req['File_MAKLUMAT_ANGGOTA'] },
               { label:'Permit / Lesen Kenderaan', raw:req['File_PERMIT_BAS'] },
               { label:'Lesen Memandu & Vokasional', raw:req['File_LESEN_PEMANDU'] },
@@ -287,29 +288,124 @@ function attachOfficerEventHandlers() {
       });
 
 
-  document.querySelectorAll('.btn-query').forEach(btn=>{
+  // ===== SENARAI JUSTIFIKASI GAGAL (tambah/ubah di sini) =====
+  const JUSTIFIKASI_LIST = [
+    'Senarai peserta tidak lengkap',
+    'Nisbah / kelayakan peserta',
+    'Kewangan / kutipan',
+    'Kertas kerja tidak lengkap',
+    'Lampiran A tidak lengkap',
+    'Surat litup tiada / salah',
+    'Tiada tandatangan / cop',
+    'Permit bas / lesen pemandu',
+    'Dokumen tidak lengkap / tidak selaras',
+    'Tarikh / lokasi tidak dibenarkan',
+    'Salah saluran / permohonan pendua'
+  ];
+
+  document.querySelectorAll('.btn-gagal').forEach(btn=>{
     btn.addEventListener('click', async ev=>{
       const id = ev.currentTarget.dataset.id;
       const targetBtn = ev.currentTarget;
       targetBtn.disabled = true;
       const origText = targetBtn.textContent;
       targetBtn.textContent = 'Processing...';
-      
+
       try {
-        const { value: note } = await Swal.fire({ 
-          title:'Catatan (kenapa query):', 
-          input:'textarea', 
-          inputPlaceholder:'Tulis sebab...', 
-          showCancelButton:true, 
-          confirmButtonText:'Hantar Query' 
+        const optionsHtml = JUSTIFIKASI_LIST.map(j => `<option value="${j}">${j}</option>`).join('');
+
+        const { value: formValues } = await Swal.fire({
+          title: 'GAGAL — Hantar kepada Timbalan',
+          html: `
+            <div style="text-align:left">
+              <label for="swal_g_noJilid" style="font-weight:600;margin-bottom:4px;display:block">No Jilid (contoh: 24)</label>
+              <input id="swal_g_noJilid" class="swal2-input" placeholder="No Jilid (contoh: 24)">
+
+              <label for="swal_g_bilSurat" style="font-weight:600;margin-bottom:4px;display:block">Bil Surat (contoh: 25)</label>
+              <input id="swal_g_bilSurat" class="swal2-input" placeholder="Bil Surat (contoh: 25)">
+
+              <label for="swal_g_tarikhSurat" style="font-weight:600;margin-bottom:4px;display:block">Tarikh Surat</label>
+              <input id="swal_g_tarikhSurat" type="date" class="swal2-input" value="${new Date().toISOString().slice(0,10)}">
+
+              <label for="swal_g_justifikasi" style="font-weight:600;margin-bottom:4px;display:block;margin-top:8px">Justifikasi <span style="color:#dc2626">*</span></label>
+              <select id="swal_g_justifikasi" class="swal2-select" style="width:100%;margin:0">
+                <option value="">— Sila pilih —</option>
+                ${optionsHtml}
+                <option value="__LAIN__">Lain-lain</option>
+              </select>
+              <textarea id="swal_g_lain" class="swal2-textarea" placeholder="Nyatakan justifikasi..." style="display:none;width:100%;margin:8px 0 0 0"></textarea>
+            </div>
+          `,
+          focusConfirm: false,
+          showCancelButton: true,
+          confirmButtonText: 'Hantar ke Timbalan',
+          cancelButtonText: 'Batal',
+          didOpen: () => {
+            const sel = document.getElementById('swal_g_justifikasi');
+            const lain = document.getElementById('swal_g_lain');
+            sel.addEventListener('change', () => {
+              lain.style.display = sel.value === '__LAIN__' ? 'block' : 'none';
+            });
+          },
+          preConfirm: () => {
+            const noJ = (document.getElementById('swal_g_noJilid')||{}).value.trim();
+            const bil = (document.getElementById('swal_g_bilSurat')||{}).value.trim();
+            const tar = (document.getElementById('swal_g_tarikhSurat')||{}).value;
+            const sel = (document.getElementById('swal_g_justifikasi')||{}).value;
+            const lain = (document.getElementById('swal_g_lain')||{}).value.trim();
+
+            if (!noJ || !bil) {
+              Swal.showValidationMessage('Sila isi sekurang-kurangnya No Jilid dan Bil Surat');
+              return false;
+            }
+            if (!sel) {
+              Swal.showValidationMessage('Sila pilih justifikasi');
+              return false;
+            }
+            if (sel === '__LAIN__' && !lain) {
+              Swal.showValidationMessage('Sila nyatakan justifikasi');
+              return false;
+            }
+            return {
+              noJilid: noJ,
+              bilSurat: bil,
+              tarikhSurat: tar,
+              justifikasi: sel === '__LAIN__' ? lain : sel
+            };
+          }
         });
-        if (!note) return;
-        const req = (requestsCache || []).find(r => String(r['Request ID']) === String(id));
-        const pic = req?.Category || req?.category || 'Menengah';
 
-        const ok = await sendOfficerAction(id,'query', note, pic);
+        if (!formValues) return;
 
-        if (ok && officerSecret) await loadRequests();
+        const composedNote = `No Jilid: ${formValues.noJilid}, Bil: ${formValues.bilSurat}, Tarikh: ${formValues.tarikhSurat || '-'}`;
+
+        showLoading();
+        const ok = await sendOfficerAction(id, 'preapprove', composedNote, 'TP', {
+          keputusan: 'GAGAL',
+          justifikasi: formValues.justifikasi,
+          letterJilid: formValues.noJilid,
+          letterNo: formValues.bilSurat,
+          letterDate: formValues.tarikhSurat || ''
+        });
+        hideLoading();
+
+        if (!ok) return;
+
+        await Swal.fire({
+          icon: 'success',
+          title: 'Maklumat disimpan',
+          text: 'Keputusan GAGAL telah dihantar ke Timbalan untuk pengesahan.',
+          timer: 1400,
+          showConfirmButton: false
+        });
+
+        if (officerSecret) await loadRequests();
+        else renderTablesFromCache();
+
+      } catch (err) {
+        hideLoading();
+        console.error('Gagal action error:', err);
+        await Swal.fire({ icon: 'error', title: 'Ralat', text: err.message || String(err) });
       } finally {
         targetBtn.disabled = false;
         targetBtn.textContent = origText;
@@ -377,6 +473,7 @@ function attachOfficerEventHandlers() {
             <p style="font-size:0.9em;color:#666;margin-top:8px">
               <strong>Cop akan ditambah pada:</strong><br/>
               • KERTAS KERJA / CADANGAN<br/>
+              • SURAT LITUP<br/>
               • LAMPIRAN A<br/>
               • Semua mukasurat dalam setiap PDF
             </p>
@@ -421,6 +518,7 @@ function attachOfficerEventHandlers() {
           try {
             const filesToStamp = [
               { label: 'KERTAS KERJA/CADANGAN', url: req['File_KERTAS_KERJA'] || req['kertasKerjaUrl'] || '' },
+              { label: 'File_SURAT_LITUP', url: req['File_SURAT_LITUP'] || '' },
               { label: 'LAMPIRAN A', url: req['File_MAKLUMAT_ANGGOTA'] || req['maklumatAnggotaUrl'] || '' }
             ].filter(f => f.url);
 
@@ -487,7 +585,7 @@ function attachOfficerEventHandlers() {
         }
 
         showLoading();
-        const ok = await sendOfficerAction(id, 'preapprove', composedNote, 'TP', backendOptions);
+        const ok = await sendOfficerAction(id, 'preapprove', composedNote, 'TP', Object.assign({ keputusan: 'LULUS' }, backendOptions));
         hideLoading();
 
         if (!ok) {
@@ -545,6 +643,12 @@ async function sendOfficerAction(id, type, note = '', pic = 'Menengah', options 
   }
   if (options.letterDate !== undefined && options.letterDate !== null && String(options.letterDate).length) {
     url += '&letterDate=' + encodeURIComponent(options.letterDate);
+  }
+  if (options.keputusan) {
+    url += '&keputusan=' + encodeURIComponent(options.keputusan);
+  }
+  if (options.justifikasi) {
+    url += '&justifikasi=' + encodeURIComponent(options.justifikasi);
   }
 
   try {
