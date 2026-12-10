@@ -14,13 +14,12 @@ async function setupUniversalLogin() {
     // Show role selection first
     const { value: role } = await Swal.fire({
       title: 'Pilih Peranan',
-      input: 'select',
+      input: 'radio',
       inputOptions: {
         'OFFICER': 'Pegawai JPN',
         'PPD': 'PPD',
         'TP': 'Timbalan Pengarah'
       },
-      inputPlaceholder: '— Sila pilih —',
       showCancelButton: true,
       confirmButtonText: 'Teruskan',
       cancelButtonText: 'Batal',

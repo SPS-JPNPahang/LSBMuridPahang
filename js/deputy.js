@@ -6,7 +6,7 @@
 // ===== LOAD DP LIST =====
 async function loadDpList(){
   if (!dpSecret) {
-    $('dpRequestsTable').innerHTML = `<p class="p-4 text-gray-500 italic">Sila log masuk Timbalan untuk melihat senarai permohonan.</p>`;
+    $('dpRequestsTable').innerHTML = `<p class="board-empty">Sila log masuk Timbalan untuk melihat senarai permohonan.</p>`;
     return;
   }
   try {
@@ -16,7 +16,7 @@ async function loadDpList(){
     hideLoading();
 
     if (!j.ok) {
-      $('dpRequestsTable').innerHTML = `<p class="p-4 text-red-500">${j.message||'Gagal'}</p>`;
+      $('dpRequestsTable').innerHTML = `<p class="board-empty">${j.message||'Gagal'}</p>`;
       return;
     }
 
@@ -26,7 +26,7 @@ async function loadDpList(){
     });
 
     if (requests.length === 0) {
-      $('dpRequestsTable').innerHTML = `<p class="p-4 text-gray-500 italic">Tiada permohonan menunggu kelulusan Timbalan.</p>`;
+      $('dpRequestsTable').innerHTML = `<p class="board-empty">Tiada permohonan menunggu kelulusan Timbalan.</p>`;
       return;
     }
 
@@ -51,36 +51,38 @@ async function loadDpList(){
         else if (lpRaw) lpArr = [lpRaw];
       } catch(e){ lpArr = Array.isArray(lpRaw)? lpRaw: (lpRaw? [lpRaw]:[]); }
 
-      const namaKetuaDisplay = lnArr.map(x=>String(x).trim()).filter(Boolean).join('<br/>');
-      const noTelDisplay = lpArr.map(x=>String(x).trim()).filter(Boolean).join('<br/>');
+      const namaKetuaDisplay = lnArr.map(x=>String(x).trim()).filter(Boolean).join(', ');
+      const noTelDisplay = lpArr.map(x=>String(x).trim()).filter(Boolean).join(', ');
 
       const travelStart = req['Travel Start'] || req['TravelStart'] || req['travelStart'] || '';
-      const status = req['Status'] || '';
       const keputusan = String(req['Keputusan'] || 'LULUS').toUpperCase() === 'GAGAL' ? 'GAGAL' : 'LULUS';
 
-      const actions = `<div class="flex gap-2">
-        <button data-id="${id}" class="dp-view-files px-2 py-1 border rounded text-xs hover:bg-gray-100">INFO</button>
-        <button data-id="${id}" class="dp-approve px-2 py-1 bg-green-600 text-white rounded text-xs hover:bg-green-700">Sahkan & Hantar Surat</button>
+      const actions = `<div class="b-actions">
+        <button data-id="${id}" class="dp-view-files bbtn bbtn-out">INFO</button>
+        <button data-id="${id}" class="dp-approve bbtn bbtn-gold">Sahkan &amp; Hantar Surat</button>
       </div>`;
 
       rows.push({
-        'Kod Sekolah': kodSek,
-        'Nama Sekolah': school,
-        'Nama Ketua': namaKetuaDisplay,
-        'No Tel Ketua': noTelDisplay,
-        'Kategori': category,
-        'Tarikh': fmtDateToDisplay(travelStart),
-        'Status': status,
-        'Keputusan Pegawai': keputusan === 'GAGAL'
-          ? '<span style="color:#dc2626;font-weight:700">GAGAL</span>'
-          : '<span style="color:#16a34a;font-weight:700">LULUS</span>',
-        'Tindakan': actions
+        sekolah: `<span class="b-main" title="${school}">${school || '-'}</span><span class="b-sub">${kodSek} · ${category}</span>`,
+        ketua: `<span class="b-text" title="${namaKetuaDisplay}">${namaKetuaDisplay || '-'}</span><span class="b-sub">${noTelDisplay}</span>`,
+        destinasi: `<span class="b-text" title="${String(req['PlaceVisit'] || '').replace(/"/g, '&quot;')}">${req['PlaceVisit'] || '-'}</span>`,
+        tarikh: `<span class="b-date">${fmtDateToDisplay(travelStart)}</span>`,
+        keputusan: (keputusan === 'GAGAL' ? '<span class="flap flap-gagal">GAGAL</span>' : '<span class="flap flap-lulus">LULUS</span>')
+          + (keputusan === 'GAGAL' && req['Justifikasi'] ? `<span class="b-sub warn" title="${req['Justifikasi']}">${req['Justifikasi']}</span>` : ''),
+        tindakan: actions
       });
     });
 
     $('dpRequestsTable').innerHTML = '';
-    const cols = ['Kod Sekolah','Nama Sekolah','Nama Ketua','No Tel Ketua','Kategori','Tarikh','Status','Keputusan Pegawai','Tindakan'];
-    $('dpRequestsTable').appendChild(makeTable(rows, cols));
+    const cols = [
+      { key: 'sekolah',   label: 'SEKOLAH',           w: 'minmax(0, 1.2fr)' },
+      { key: 'ketua',     label: 'KETUA',             w: 'minmax(0, 1fr)' },
+      { key: 'destinasi', label: 'DESTINASI',         w: 'minmax(0, 1fr)' },
+      { key: 'tarikh',    label: 'TARIKH',            w: '96px' },
+      { key: 'keputusan', label: 'KEPUTUSAN PEGAWAI', w: 'minmax(0, 1fr)' },
+      { key: 'tindakan',  label: '',                  w: '250px' }
+    ];
+    $('dpRequestsTable').appendChild(makeBoard(rows, cols));
 
     // Attach handlers
     // ===== GUNA PAPARAN INFO SAMA SEPERTI PEGAWAI =====
@@ -94,59 +96,18 @@ document.querySelectorAll('.dp-view-files').forEach(btn => {
       return Swal.fire({ icon:'error', title:'Rekod tidak ditemui' });
     }
 
-    // PINJAM terus logik paparan Pegawai
-    // (salin minimum dari officer.js – view sahaja)
-    const infoHtml = `
-      <div style="text-align:left;line-height:1.6">
-        <h3 style="font-weight:700;margin-bottom:6px">📄 Maklumat Permohonan</h3>
-        <p><b>Request ID:</b> ${req['Request ID'] || '-'}</p>
-        <p><b>Kod Sekolah:</b> ${req['School Code'] || '-'}</p>
-        <p><b>Nama Sekolah:</b> ${req['School Name'] || '-'}</p>
-        <p><b>Tarikh Lawatan:</b>
-          ${fmtDateToDisplay(req['Travel Start'])} – ${fmtDateToDisplay(req['Travel End'])}
-        </p>
-        <p><b>Status:</b> <strong>${req['Status'] || '-'}</strong></p>
-        <p><b>Keputusan Pegawai:</b> <strong>${req['Keputusan'] || 'LULUS'}</strong></p>
-        ${req['Justifikasi'] ? `<p><b>Justifikasi:</b> ${req['Justifikasi']}</p>` : ''}
-      </div>
-    `;
-
-    const filePairs = [
-      { label:'Kertas Kerja / Cadangan', raw:req['File_KERTAS_KERJA'] },
-      { label:'Surat Litup', raw:req['File_SURAT_LITUP'] },
-      { label:'Lampiran A', raw:req['File_MAKLUMAT_ANGGOTA'] },
-      { label:'Permit / Lesen Kenderaan', raw:req['File_PERMIT_BAS'] },
-      { label:'Lesen Memandu & Vokasional', raw:req['File_LESEN_PEMANDU'] },
-      { label:'Intipati Taklimat Keselamatan', raw:req['File_TAKLIMAT'] }
-    ];
-
-    const filesHtml = `
-      <div style="margin-top:16px;text-align:left">
-        <h3 style="font-weight:700;margin-bottom:6px">📎 Dokumen Dimuat Naik</h3>
-        ${filePairs.map(fp=>{
-          const urls = String(fp.raw||'').split(/\s*;\s*/).filter(Boolean);
-          if (urls.length === 0) {
-            return `<p>• <b>${fp.label}</b>: <em>Tiada fail</em></p>`;
-          }
-          return `
-            <p><b>${fp.label}</b>:</p>
-            <ul style="margin-left:16px">
-              ${urls.map((u,i)=>`
-                <li>
-                  <a href="${u}" target="_blank" style="color:#2563eb;text-decoration:underline">
-                    Buka PDF ${urls.length>1?`(${i+1})`:''}
-                  </a>
-                </li>
-              `).join('')}
-            </ul>
-          `;
-        }).join('')}
-      </div>
-    `;
+    const infoHtml = buildInfoHtml(req, [
+      ['Request ID', req['Request ID']],
+      ['Kod Sekolah', req['School Code']],
+      ['Nama Sekolah', req['School Name']],
+      ['Tarikh Lawatan', `${fmtDateToDisplay(req['Travel Start'])} – ${fmtDateToDisplay(req['Travel End'])}`],
+      ['Status', req['Status']],
+      ['Keputusan Pegawai', req['Keputusan'] || 'LULUS']
+    ]);
 
     await Swal.fire({
       title: 'Butiran Permohonan',
-      html: infoHtml + filesHtml,
+      html: infoHtml,
       width: 900,
       showCloseButton: true,
       confirmButtonText: 'Tutup'

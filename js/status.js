@@ -64,66 +64,60 @@ function setupStatusCheck() {
       const box = $('statusResult');
       if (!box) return;
 
+      const ico = {
+        down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>',
+        doc:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M9 14l2 2 4-4"/></svg>'
+      };
+
       box.innerHTML = `
-        <h3 class="text-lg font-bold mb-4">Senarai Permohonan Sekolah</h3>
-        <div class="space-y-4">
+        <span class="result-title">${list.length} PERMOHONAN DITEMUI UNTUK ${input.toUpperCase()}</span>
+        <div class="pass-grid">
           ${list.map((req, i) => {
             const S = String(req.status || '').toUpperCase();
             const isQuery = (S === 'QUERY' || S === 'QUERY_SENT');
             const isRejected = S.startsWith('FINAL_REJECTED');
+            const isApproved = S.startsWith('FINAL_APPROVED');
             const suratKelulusan =
                 Array.isArray(req.letters) ? req.letters[0] : null;
 
-                            const stampedPDFs = [
-                { label: 'Kertas Kerja / Cadangan (Disemak)', url: getLastUrl(req.fileKertasKerja) },
-                { label: 'Surat Litup (Disemak)', url: getLastUrl(req.fileSuratLitup) },
-                { label: 'Lampiran A (Disemak)', url: getLastUrl(req.fileMaklumatAnggota) }
-              ].filter(f => f.url);
+            const stampedPDFs = [
+              { label: 'Kertas Kerja / Cadangan (Disemak)', url: getLastUrl(req.fileKertasKerja) },
+              { label: 'Surat Litup (Disemak)', url: getLastUrl(req.fileSuratLitup) },
+              { label: 'Lampiran A (Disemak)', url: getLastUrl(req.fileMaklumatAnggota) }
+            ].filter(f => f.url);
+
+            const stamp = isApproved
+              ? `<div class="stamp-round"><span class="s">JPN PAHANG</span><span class="m">DILULUS</span><span class="s">★ LSBM ★</span></div>`
+              : isRejected
+                ? `<div class="stamp-rect">TIDAK<br>DILULUSKAN</div>`
+                : `<div class="stamp-wait">DALAM<br>PROSES</div>`;
 
             return `
-              <div class="border-l-4 ${
-                isQuery ? 'border-yellow-500 bg-yellow-50' : 'border-blue-500 bg-blue-50'
-              } p-4 rounded">
-                <div class="font-semibold mb-1">
-                  ${i + 1}. ${req.requestId}
+              <div class="paper pass-card">
+                ${stamp}
+                <span class="pass-id">${i + 1}. ${req.requestId}</span>
+                <div class="pass-dest">
+                  <span class="lbl">SEKOLAH</span>
+                  <span class="v">${req.schoolName}</span>
                 </div>
-                <div class="text-sm text-gray-700 space-y-1">
-                    <div><b>Sekolah:</b> ${req.schoolName}</div>
-                    <div><b>Tarikh:</b> ${req.travelStart} - ${req.travelEnd}</div>
-                    <div><b>Status:</b> ${req.status}</div>
-                    ${req.queryId
-                        ? `<div><b>Query ID:</b> ${req.queryId}</div>`
-                        : ''
-                      }
-                    ${
-                      isQuery && req.queryNote
-                          ? `<div class="mt-2 p-2 bg-white border-l-4 border-yellow-400 text-sm">
-                              <b>Catatan Pegawai:</b><br>${req.queryNote}
-                            </div>`
-                          : ''
-                      }
+                <div class="pass-meta">
+                  <div><span class="lbl">TARIKH</span>${fmtDateToDisplay(req.travelStart)} – ${fmtDateToDisplay(req.travelEnd)}</div>
+                  <div><span class="lbl">STATUS</span>${req.status}</div>
+                  ${req.queryId ? `<div><span class="lbl">QUERY ID</span>${req.queryId}</div>` : ''}
+                </div>
+                ${isQuery && req.queryNote ? `
+                  <div class="note-box"><span class="lbl">CATATAN PEGAWAI</span>${req.queryNote}</div>
+                ` : ''}
+                ${(suratKelulusan || (isApproved && stampedPDFs.length)) ? `
+                  <div class="pass-links">
                     ${suratKelulusan ? `
-                        <div class="mt-2">
-                          <b>📄 ${isRejected ? 'Surat Keputusan' : 'Surat Kelulusan'}:</b><br>
-                          <a href="${suratKelulusan}" target="_blank"
-                            class="inline-block mt-1 text-blue-600 underline">
-                            Muat Turun ${isRejected ? 'Surat Keputusan' : 'Surat Kelulusan'}
-                          </a>
-                        </div>
-                      ` : ''}
-                      ${req.status.startsWith('FINAL_APPROVED') ? `
-                        <div class="mt-3">
-                          <b>📎 Dokumen Diluluskan (PDF):</b><br>
-                          ${stampedPDFs.map(f => `
-                            <a href="${f.url}" target="_blank"
-                              class="block mt-1 text-green-700 underline">
-                              ${f.label}
-                            </a>
-                          `).join('')}
-                        </div>
-                      ` : ''}
+                      <a href="${suratKelulusan}" target="_blank" class="pass-link primary">${ico.down}Muat Turun ${isRejected ? 'Surat Keputusan' : 'Surat Kelulusan'}</a>
+                    ` : ''}
+                    ${isApproved ? stampedPDFs.map(f => `
+                      <a href="${f.url}" target="_blank" class="pass-link">${ico.doc}${f.label}</a>
+                    `).join('') : ''}
                   </div>
-
+                ` : ''}
               </div>
             `;
           }).join('')}

@@ -270,3 +270,104 @@ function getYearFromDate(d) {
   return String(x.getFullYear());
 }
 
+
+// ===== PAPAN JADUAL BERLEPAS (GAYA PASPORT) =====
+// columns: [{ key, label, w }]  -> w = lebar lajur grid, cth '110px' atau 'minmax(0, 1fr)'
+function makeBoard(rows, columns, emptyText) {
+  const wrap = document.createElement('div');
+  if (!rows || !rows.length) {
+    wrap.className = 'board-empty';
+    wrap.textContent = emptyText || 'Tiada permohonan.';
+    return wrap;
+  }
+  wrap.className = 'board-scroll';
+  const tpl = columns.map(c => c.w).join(' ');
+
+  const grid = document.createElement('div');
+  grid.className = 'board-grid';
+
+  const head = document.createElement('div');
+  head.className = 'board-cols';
+  head.style.gridTemplateColumns = tpl;
+  columns.forEach(c => {
+    const s = document.createElement('span');
+    s.textContent = c.label || '';
+    head.appendChild(s);
+  });
+  grid.appendChild(head);
+
+  rows.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    row.style.gridTemplateColumns = tpl;
+    columns.forEach(c => {
+      const cell = document.createElement('div');
+      cell.innerHTML = r[c.key] || '';
+      row.appendChild(cell);
+    });
+    grid.appendChild(row);
+  });
+
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+// ===== PETAK STATUS (SPLIT-FLAP) =====
+function statusFlap(status) {
+  const s = String(status || '').toUpperCase();
+  if (s.includes('FINAL_REJECTED')) return '<span class="flap flap-gagal">GAGAL</span>';
+  if (s.includes('FINAL_APPROVED')) return '<span class="flap flap-lulus">LULUS</span>';
+  if (s.includes('REVIEWED') || s.includes('PREAPPROVED') || s.includes('READY_FOR_DP')) return '<span class="flap flap-tp">MENUNGGU</span>';
+  if (s.includes('QUERY')) return '<span class="flap flap-query">QUERY</span>';
+  return '<span class="flap flap-baru">BARU</span>';
+}
+
+// ===== POPUP BUTIRAN PERMOHONAN (INFO) =====
+// fields: [[label, value], ...]; opts.history = teks sejarah query (jika ada)
+function buildInfoHtml(req, fields, opts) {
+  opts = opts || {};
+  const grid = fields.map(f => `
+    <div class="info-item"><span class="lbl">${f[0]}</span><span class="v">${(f[1] === undefined || f[1] === null || f[1] === '') ? '-' : f[1]}</span></div>
+  `).join('');
+
+  const justif = req['Justifikasi'] ? `
+    <div class="justif-box"><span class="lbl">JUSTIFIKASI</span><strong>${req['Justifikasi']}</strong></div>
+  ` : '';
+
+  const history = opts.history ? `
+    <div class="info-section">
+      <span class="kicker">SEJARAH QUERY PEGAWAI</span>
+      <pre class="history-box">${opts.history}</pre>
+    </div>
+  ` : '';
+
+  const docIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="#8A4B2F" stroke-width="1.8" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M15 2v5h5"/></svg>';
+  const filePairs = [
+    { label: 'Kertas Kerja / Cadangan', raw: req['File_KERTAS_KERJA'] },
+    { label: 'Surat Litup', raw: req['File_SURAT_LITUP'] },
+    { label: 'Lampiran A', raw: req['File_MAKLUMAT_ANGGOTA'] },
+    { label: 'Permit / Lesen Kenderaan', raw: req['File_PERMIT_BAS'] },
+    { label: 'Lesen Memandu & Vokasional', raw: req['File_LESEN_PEMANDU'] },
+    { label: 'Intipati Taklimat Keselamatan', raw: req['File_TAKLIMAT'] }
+  ];
+  const docs = filePairs.map(fp => {
+    const urls = String(fp.raw || '').split(/\s*;\s*/).filter(Boolean);
+    const links = urls.length
+      ? urls.map((u, i) => `<a class="doc-open" href="${u}" target="_blank">Buka PDF${urls.length > 1 ? ` (${i + 1})` : ''}</a>`).join('')
+      : '<span class="doc-none">Tiada fail</span>';
+    return `<div class="doc-row"><span class="name">${docIcon}${fp.label}</span><span class="doc-links">${links}</span></div>`;
+  }).join('');
+
+  return `
+    <div class="info-pop">
+      <span class="kicker">HALAMAN BUTIRAN · PASPORT LAWATAN</span>
+      <div class="info-grid">${grid}</div>
+      ${justif}
+      ${history}
+      <div class="info-section">
+        <span class="kicker">DOKUMEN DIMUAT NAIK</span>
+        ${docs}
+      </div>
+    </div>
+  `;
+}

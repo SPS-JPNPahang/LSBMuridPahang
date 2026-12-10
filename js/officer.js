@@ -47,6 +47,16 @@ async function loadRequests(){
   }
 }
 
+// ===== LAJUR PAPAN PEGAWAI =====
+const OFFICER_BOARD_COLS = [
+  { key: 'sekolah',  label: 'SEKOLAH',   w: 'minmax(0, 1.3fr)' },
+  { key: 'ketua',    label: 'KETUA',     w: 'minmax(0, 1fr)' },
+  { key: 'destinasi',label: 'DESTINASI', w: 'minmax(0, 1fr)' },
+  { key: 'tarikh',   label: 'TARIKH',    w: '108px' },
+  { key: 'status',   label: 'STATUS',    w: '112px' },
+  { key: 'tindakan', label: '',          w: '236px' }
+];
+
 // ===== RENDER TABLES =====
 function renderTablesFromCache(){
   const requests = requestsCache || [];
@@ -89,10 +99,11 @@ function renderTablesFromCache(){
 
 // ===== DYNAMIC TINDAKAN BUTTONS & SURAT LINK BASED ON STATUS =====
       let tindakanButtons = '';
-      let suratLink = '-';
+      let suratLink = '';
+      const infoBtn = `<button data-id="${req['Request ID']}" class="view-files bbtn bbtn-out">INFO</button>`;
       
       if (status.includes('FINAL_APPROVED') || status.includes('FINAL_REJECTED')) {
-        // FINAL_APPROVED / FINAL_REJECTED: Show letter link + PDF only
+        // FINAL_APPROVED / FINAL_REJECTED: Show letter link + INFO
         const isRejected = status.includes('FINAL_REJECTED');
         const letters = req['Letters'] || req['letters'] || '';
         
@@ -100,45 +111,39 @@ function renderTablesFromCache(){
           const letterUrls = String(letters).split(/\s*;\s*/).filter(Boolean);
           
           if (letterUrls.length > 0) {
-            const letterLinks = letterUrls.map((url, idx) => {
-            const label = letterUrls.length > 1 ? `📄 Surat ${idx + 1}` : (isRejected ? '📄 Surat Gagal' : '📄 Surat Kelulusan');
-              return `<a href="${url}" target="_blank" class="text-blue-600 underline text-xs">${label}</a>`;
-            }).join('<br>');
-            
-            suratLink = letterLinks;
+            suratLink = letterUrls.map((url, idx) => {
+              const label = letterUrls.length > 1 ? `Surat ${idx + 1}` : (isRejected ? 'Surat Gagal' : 'Surat');
+              return `<a href="${url}" target="_blank" class="bbtn bbtn-gold">${label}</a>`;
+            }).join('');
           }
         }
         
-        tindakanButtons = `
-          <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
-        `;
+        tindakanButtons = infoBtn + suratLink;
         
       } else if (status.includes('REVIEWED_FOR_TP')) {
-        // REVIEWED_FOR_TP: PDF only (waiting TP approval)
-        tindakanButtons = `
-          <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
-        `;
+        // REVIEWED_FOR_TP: INFO only (waiting TP approval)
+        tindakanButtons = infoBtn;
         
-            } else {
+      } else {
         // NEW: Pegawai pilih LULUS atau GAGAL
-        tindakanButtons = `
-          <button data-id="${req['Request ID']}" class="view-files px-2 py-1 bg-pink-500 text-white rounded text-xs">INFO</button>
-          <button data-id="${req['Request ID']}" class="btn-preapprove px-2 py-1 bg-green-600 text-white rounded text-xs">LULUS</button>
-          <button data-id="${req['Request ID']}" class="btn-gagal px-2 py-1 bg-red-600 text-white rounded text-xs">GAGAL</button>
+        tindakanButtons = infoBtn + `
+          <button data-id="${req['Request ID']}" class="btn-preapprove bbtn bbtn-green">LULUS</button>
+          <button data-id="${req['Request ID']}" class="btn-gagal bbtn bbtn-red">GAGAL</button>
         `;
       }
 
+      const ketuaNama = String(req['LeaderNames'] || '').replace(/[\[\]"]/g,'');
+      const ketuaTel = String(req['LeaderPhones'] || '').replace(/[\[\]"]/g,'');
+      const keputusanNota = (status.includes('REVIEWED_FOR_TP') && req['Keputusan'])
+        ? `<span class="b-sub">Keputusan: ${req['Keputusan']}</span>` : '';
+
       const row = {
-        'Kod Sekolah': req['School Code'] || '',
-        'Nama Sekolah': req['School Name'] || '',
-        'Nama Ketua': (req['LeaderNames'] || '').replace(/[\[\]"]/g,''),
-        'No Tel Ketua': (req['LeaderPhones'] || '').replace(/[\[\]"]/g,''),
-        'Kategori': category,
-        'Tarikh Permohonan': fmtDateToDisplay(submissionTime),
-        'Tarikh Lawatan Bermula': fmtDateToDisplay(travelStart),
-        'Status': status,
-        'Surat': suratLink,
-        'Tindakan': tindakanButtons
+        sekolah:   `<span class="b-main" title="${req['School Name'] || ''}">${req['School Name'] || '-'}</span><span class="b-sub">${req['School Code'] || ''} · ${category}</span>`,
+        ketua:     `<span class="b-text" title="${ketuaNama}">${ketuaNama || '-'}</span><span class="b-sub">${ketuaTel}</span>`,
+        destinasi: `<span class="b-text" title="${String(req['PlaceVisit'] || '').replace(/"/g, '&quot;')}">${req['PlaceVisit'] || '-'}</span>`,
+        tarikh:    `<span class="b-date">${fmtDateToDisplay(travelStart)}</span><span class="b-sub">Mohon ${fmtDateToDisplay(submissionTime)}</span>`,
+        status:    statusFlap(status) + keputusanNota,
+        tindakan:  `<div class="b-actions">${tindakanButtons}</div>`
       };
 
       // ===== PUSH TO CORRECT TABLE =====
@@ -167,9 +172,9 @@ function renderTablesFromCache(){
   $('tableRejected').innerHTML = '';
   $('tableApproved').innerHTML = '';
   
-  if (newRows.length) $('tableNew').appendChild(makeTable(newRows, Object.keys(newRows[0])));
-  if (rejectedRows.length) $('tableRejected').appendChild(makeTable(rejectedRows, Object.keys(rejectedRows[0])));
-  if (approvedRows.length) $('tableApproved').appendChild(makeTable(approvedRows, Object.keys(approvedRows[0])));
+  $('tableNew').appendChild(makeBoard(newRows, OFFICER_BOARD_COLS));
+  $('tableRejected').appendChild(makeBoard(rejectedRows, OFFICER_BOARD_COLS));
+  $('tableApproved').appendChild(makeBoard(approvedRows, OFFICER_BOARD_COLS));
 
 // MAKLUMAN FOOTER
   const latest = getLatestLetterInfo((requestsCache || []).filter(r => {
@@ -181,8 +186,8 @@ function renderTablesFromCache(){
   
   const footer = document.createElement('div');
   footer.id = 'maklumanFooter';
-  footer.className = 'mt-4 p-3 bg-yellow-50 border-t-2 border-yellow-400 text-center text-sm text-yellow-800';
-  footer.innerHTML = `⚠️ <strong>MAKLUMAN:</strong> Surat Kelulusan Terkini <strong>JILID ${latest.jilid}</strong> & <strong>BIL ${latest.bil}</strong>`;
+  footer.className = 'makluman-footer';
+  footer.innerHTML = `<span class="t">MAKLUMAN</span> Surat Kelulusan Terkini <strong>JILID ${latest.jilid}</strong> &amp; <strong>BIL ${latest.bil}</strong>`;
   
   const tableApproved = $('tableApproved');
   if (tableApproved && tableApproved.parentElement) {
@@ -207,79 +212,21 @@ function attachOfficerEventHandlers() {
           }
 
           // ===== RINGKASAN PERMOHONAN =====
-          const infoHtml = `
-            <div style="text-align:left;line-height:1.6">
-              <h3 style="font-weight:700;margin-bottom:6px">📄 Maklumat Permohonan</h3>
-              <p><b>Request ID:</b> ${req['Request ID'] || '-'}</p>
-              <p><b>Kod Sekolah:</b> ${req['School Code'] || '-'}</p>
-              <p><b>Nama Sekolah:</b> ${req['School Name'] || '-'}</p>
-              <p><b>Daerah:</b> ${req['Daerah'] || '-'}</p>
-              <p><b>Tarikh Lawatan:</b> ${fmtDateToDisplay(req['Travel Start'])} – ${fmtDateToDisplay(req['Travel End'])}</p>
-              <p><b>Bil Murid:</b> ${req['BM'] || '-'}</p>
-              <p><b>Bil Pengiring:</b> ${req['BP'] || '-'}</p>
-              <p><b>Status:</b> <strong>${req['Status'] || '-'}</strong></p>
-              ${req['Keputusan'] ? `<p><b>Keputusan Pegawai:</b> <strong>${req['Keputusan']}</strong></p>` : ''}
-              ${req['Justifikasi'] ? `<p><b>Justifikasi:</b> ${req['Justifikasi']}</p>` : ''}
-            </div>
-          `;
-
-          // ===== CATATAN PEGAWAI (JIKA QUERY) =====
-          let historyHtml = '';
-            if (req['QueryHistory']) {
-              historyHtml = `
-                <div style="margin-top:14px;padding:10px;background:#F9FAFB;border:1px solid #E5E7EB;border-radius:6px;text-align:left">
-                  <b>🕘 Sejarah Query Pegawai</b>
-                  <pre style="margin-top:6px;font-size:0.85em;white-space:pre-wrap">
-            ${req['QueryHistory']}
-                  </pre>
-                </div>
-              `;
-            }
-
-
-          // ===== FAIL PDF =====
-          const filePairs = [
-              { label:'Kertas Kerja / Cadangan', raw:req['File_KERTAS_KERJA'] },
-              { label:'Surat Litup', raw:req['File_SURAT_LITUP'] },
-              { label:'Lampiran A', raw:req['File_MAKLUMAT_ANGGOTA'] },
-              { label:'Permit / Lesen Kenderaan', raw:req['File_PERMIT_BAS'] },
-              { label:'Lesen Memandu & Vokasional', raw:req['File_LESEN_PEMANDU'] },
-              { label:'Intipati Taklimat Keselamatan', raw:req['File_TAKLIMAT'] }
-            ];
-
-
-          const filesHtml = `
-            <div style="margin-top:16px;text-align:left">
-              <h3 style="font-weight:700;margin-bottom:6px">📎 Dokumen Dimuat Naik</h3>
-              ${filePairs.map(fp=>{
-                let urls = String(fp.raw||'').split(/\s*;\s*/).filter(Boolean);
-                    // TAPIS: hanya PDF yang telah dicop
-                    if (fp.onlyStamped) {
-                      urls = urls.filter(u => /COP|DISEMAK|STAMP/i.test(u));
-                    }
-
-                if (urls.length === 0) {
-                  return `<p>• <b>${fp.label}</b>: <em>Tiada fail</em></p>`;
-                }
-                return `
-                  <p><b>${fp.label}</b>:</p>
-                  <ul style="margin-left:16px">
-                    ${urls.map((u,i)=>`
-                      <li>
-                        <a href="${u}" target="_blank" style="color:#2563eb;text-decoration:underline">
-                          Buka PDF ${urls.length>1?`(${i+1})`:''}
-                        </a>
-                      </li>
-                    `).join('')}
-                  </ul>
-                `;
-              }).join('')}
-            </div>
-          `;
+          const infoHtml = buildInfoHtml(req, [
+            ['Request ID', req['Request ID']],
+            ['Kod Sekolah', req['School Code']],
+            ['Nama Sekolah', req['School Name']],
+            ['Daerah', req['Daerah']],
+            ['Tarikh Lawatan', `${fmtDateToDisplay(req['Travel Start'])} – ${fmtDateToDisplay(req['Travel End'])}`],
+            ['Status', req['Status']],
+            ['Bil Murid', req['BM']],
+            ['Bil Pengiring', req['BP']],
+            ['Keputusan Pegawai', req['Keputusan']]
+          ], { history: req['QueryHistory'] || '' });
 
           await Swal.fire({
             title: 'Butiran Permohonan',
-            html: infoHtml + historyHtml + filesHtml,
+            html: infoHtml,
             width: 900,
             showCloseButton: true,
             confirmButtonText: 'Tutup'
@@ -318,22 +265,22 @@ function attachOfficerEventHandlers() {
           title: 'GAGAL — Hantar kepada Timbalan',
           html: `
             <div style="text-align:left">
-              <label for="swal_g_noJilid" style="font-weight:600;margin-bottom:4px;display:block">No Jilid (contoh: 24)</label>
+              <label for="swal_g_noJilid" class="swal-label">No Jilid (contoh: 24)</label>
               <input id="swal_g_noJilid" class="swal2-input" placeholder="No Jilid (contoh: 24)">
 
-              <label for="swal_g_bilSurat" style="font-weight:600;margin-bottom:4px;display:block">Bil Surat (contoh: 25)</label>
+              <label for="swal_g_bilSurat" class="swal-label">Bil Surat (contoh: 25)</label>
               <input id="swal_g_bilSurat" class="swal2-input" placeholder="Bil Surat (contoh: 25)">
 
-              <label for="swal_g_tarikhSurat" style="font-weight:600;margin-bottom:4px;display:block">Tarikh Surat</label>
+              <label for="swal_g_tarikhSurat" class="swal-label">Tarikh Surat</label>
               <input id="swal_g_tarikhSurat" type="date" class="swal2-input" value="${new Date().toISOString().slice(0,10)}">
 
-              <label for="swal_g_justifikasi" style="font-weight:600;margin-bottom:4px;display:block;margin-top:8px">Justifikasi <span style="color:#dc2626">*</span></label>
+              <label for="swal_g_justifikasi" class="swal-label">Justifikasi <span class="req">*</span></label>
               <select id="swal_g_justifikasi" class="swal2-select" style="width:100%;margin:0">
                 <option value="">— Sila pilih —</option>
                 ${optionsHtml}
                 <option value="__LAIN__">Lain-lain</option>
               </select>
-              <textarea id="swal_g_lain" class="swal2-textarea" placeholder="Nyatakan justifikasi..." style="display:none;width:100%;margin:8px 0 0 0"></textarea>
+              <textarea id="swal_g_lain" class="swal2-textarea" placeholder="Nyatakan justifikasi..." style="display:none;width:100%;margin:8px 0 0 0;box-sizing:border-box"></textarea>
             </div>
           `,
           focusConfirm: false,
@@ -429,16 +376,16 @@ function attachOfficerEventHandlers() {
           title: 'Semak & Hantar kepada Timbalan',
           html: `
             <div style="text-align:left">
-              <label for="swal_noJilid" style="font-weight:600;margin-bottom:4px;display:block">No Jilid (contoh: 24)</label>
+              <label for="swal_noJilid" class="swal-label">No Jilid (contoh: 24)</label>
               <input id="swal_noJilid" class="swal2-input" placeholder="No Jilid (contoh: 24)">
 
-              <label for="swal_bilSurat" style="font-weight:600;margin-bottom:4px;display:block">Bil Surat (contoh: 25)</label>
+              <label for="swal_bilSurat" class="swal-label">Bil Surat (contoh: 25)</label>
               <input id="swal_bilSurat" class="swal2-input" placeholder="Bil Surat (contoh: 25)">
 
-              <label for="swal_tarikhSurat" style="font-weight:600;margin-bottom:4px;display:block">Tarikh Surat</label>
+              <label for="swal_tarikhSurat" class="swal-label">Tarikh Surat</label>
               <input id="swal_tarikhSurat" type="date" class="swal2-input" value="${new Date().toISOString().slice(0,10)}">
 
-              <label for="swal_note" style="font-weight:600;margin-bottom:4px;display:block;margin-top:8px">Catatan pendek untuk Timbalan (pilihan)</label>
+              <label for="swal_note" class="swal-label">Catatan pendek untuk Timbalan (pilihan)</label>
               <textarea id="swal_note" class="swal2-textarea" placeholder="Catatan pendek untuk Timbalan (pilihan)..."></textarea>
             </div>
           `,
